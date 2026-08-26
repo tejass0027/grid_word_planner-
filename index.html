@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grid word planner</title>
+<style>
+  :root{
+    --paper:#EDF1F4;
+    --rule:rgba(22,45,62,.08);
+    --ink:#16232E;
+    --muted:#5F717E;
+    --plot:#2F6FED;
+    --plot-soft:#9FBDF7;
+    --cell:#D5DDE4;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--paper);
+    background-image:
+      linear-gradient(var(--rule) 1px,transparent 1px),
+      linear-gradient(90deg,var(--rule) 1px,transparent 1px);
+    background-size:22px 22px;
+    color:var(--ink);
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:14px;
+    line-height:1.5;
+    padding:32px 20px 64px;
+  }
+  .wrap{max-width:900px;margin:0 auto}
+  header{border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:24px}
+  h1{
+    font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+    font-weight:800;letter-spacing:-.03em;text-transform:uppercase;
+    font-size:clamp(28px,6vw,44px);line-height:.95;margin:0;
+  }
+  .sub{color:var(--muted);margin-top:8px;max-width:56ch}
+  .controls{display:flex;flex-wrap:wrap;gap:18px;margin-bottom:28px}
+  .field{display:flex;flex-direction:column;gap:6px}
+  label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  input,select{
+    font:inherit;color:var(--ink);background:#fff;
+    border:1px solid rgba(22,45,62,.25);border-radius:2px;padding:8px 10px;
+  }
+  input[type=text]{text-transform:uppercase;letter-spacing:.1em;width:220px}
+  input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--plot);outline-offset:2px}
+
+  .panel{background:#fff;border:1px solid rgba(22,45,62,.16);border-radius:3px;padding:18px;margin-bottom:22px}
+  .panel h2{
+    font-family:system-ui,sans-serif;font-size:11px;letter-spacing:.16em;
+    text-transform:uppercase;color:var(--muted);margin:0 0 14px;font-weight:700;
+  }
+  .scroller{overflow-x:auto;padding-bottom:6px}
+  .plot{display:flex;gap:8px;min-width:min-content}
+  .daycol{display:grid;grid-template-rows:repeat(7,16px);gap:4px;padding-top:0}
+  .daylab{font-size:10px;color:var(--muted);line-height:16px;text-align:right}
+  .grid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,16px);gap:4px}
+  .cell{width:16px;height:16px;border-radius:3px;background:var(--cell)}
+  .cell.on{background:var(--plot)}
+  .cell.anim{animation:ink .28s ease-out both}
+  @keyframes ink{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
+  @media (prefers-reduced-motion:reduce){.cell.anim{animation:none}}
+
+  .stats{display:flex;flex-wrap:wrap;gap:24px;margin-top:16px;padding-top:14px;border-top:1px dashed rgba(22,45,62,.2)}
+  .stat b{display:block;font-family:system-ui,sans-serif;font-size:22px;letter-spacing:-.02em}
+  .stat span{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid rgba(22,45,62,.1);vertical-align:top}
+  th{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  td.wk{color:var(--muted);white-space:nowrap;width:88px}
+  td.days{font-weight:600}
+  td.off{color:var(--muted);font-weight:400}
+  button{
+    font:inherit;font-size:12px;letter-spacing:.08em;text-transform:uppercase;
+    background:var(--ink);color:#fff;border:0;border-radius:2px;padding:9px 16px;cursor:pointer;
+  }
+  button:hover{background:var(--plot)}
+  .note{color:var(--muted);font-size:12px;margin-top:12px}
+  .empty{color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Grid word planner</h1>
+    <p class="sub">Type a word. It gets drawn into a seven-row activity grid, and you get the exact dates you need to be active — and the dates you need to stay off.</p>
+  </header>
+
+  <div class="controls">
+    <div class="field">
+      <label for="word">Word</label>
+      <input id="word" type="text" value="HELLO" maxlength="14" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="start">Start from</label>
+      <input id="start" type="date">
+    </div>
+    <div class="field">
+      <label for="mode">Fill style</label>
+      <select id="mode">
+        <option value="invert">Background filled, letters cut out</option>
+        <option value="normal">Letters filled</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="wkstart">Top row of your grid</label>
+      <select id="wkstart">
+        <option value="1">Monday</option>
+        <option value="0">Sunday</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Preview</h2>
+    <div class="scroller">
+      <div class="plot">
+        <div class="daycol" id="daycol"></div>
+        <div class="grid" id="grid"></div>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="s-weeks">–</b><span>weeks</span></div>
+      <div class="stat"><b id="s-on">–</b><span>active days</span></div>
+      <div class="stat"><b id="s-first">–</b><span>first day</span></div>
+      <div class="stat"><b id="s-last">–</b><span>last day</span></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Schedule</h2>
+    <table>
+      <thead><tr><th>Week</th><th>Be active on</th><th>Stay off</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="note" id="note"></p>
+    <div style="margin-top:14px"><button id="copy">Copy schedule</button></div>
+  </div>
+</div>
+
+<script>
+const FONT = {
+  A:["###","#.#","###","#.#","#.#"],
+  B:["##.","#.#","##.","#.#","##."],
+  C:["###","#..","#..","#..","###"],
+  D:["##.","#.#","#.#","#.#","##."],
+  E:["###","#..","###","#..","###"],
+  F:["###","#..","###","#..","#.."],
+  G:["###","#..","#.#","#.#","###"],
+  H:["#.#","#.#","###","#.#","#.#"],
+  I:["###",".#.",".#.",".#.","###"],
+  J:["..#","..#","..#","#.#","###"],
+  K:["#.#","#.#","##.","#.#","#.#"],
+  L:["#..","#..","#..","#..","###"],
+  M:["#...#","##.##","#.#.#","#...#","#...#"],
+  N:["#..#","##.#","#.##","#..#","#..#"],
+  O:["###","#.#","#.#","#.#","###"],
+  P:["###","#.#","###","#..","#.."],
+  Q:["###","#.#","#.#","###","..#"],
+  R:["###","#.#","##.","#.#","#.#"],
+  S:["###","#..","###","..#","###"],
+  T:["###",".#.",".#.",".#.",".#."],
+  U:["#.#","#.#","#.#","#.#","###"],
+  V:["#.#","#.#","#.#","#.#",".#."],
+  W:["#...#","#...#","#.#.#","##.##","#...#"],
+  X:["#.#","#.#",".#.","#.#","#.#"],
+  Y:["#.#","#.#",".#.",".#.",".#."],
+  Z:["###","..#",".#.","#..","###"],
+  0:["###","#.#","#.#","#.#","###"],
+  1:[".#.","##.",".#.",".#.","###"],
+  2:["###","..#","###","#..","###"],
+  3:["###","..#","###","..#","###"],
+  4:["#.#","#.#","###","..#","..#"],
+  5:["###","#..","###","..#","###"],
+  6:["###","#..","###","#.#","###"],
+  7:["###","..#","..#","..#","..#"],
+  8:["###","#.#","###","#.#","###"],
+  9:["###","#.#","###","..#","###"],
+  "!":["#","#","#",".","#"],
+  "?":["###","..#",".#.","...",".#."],
+  "-":["...","...","###","...","..."],
+  ".":[".",".",".",".","#"]
+};
+const BLANK=[false,false,false,false,false];
+const DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
+function columns(word){
+  const cols=[];
+  for(const ch of word.toUpperCase()){
+    if(ch===" "){cols.push(BLANK.slice());continue;}
+    const g=FONT[ch];
+    if(!g)continue;
+    for(let x=0;x<g[0].length;x++){
+      const col=[];
+      for(let y=0;y<5;y++)col.push(g[y][x]==="#");
+      cols.push(col);
+    }
+    cols.push(BLANK.slice());
+  }
+  while(cols.length&&cols[cols.length-1].every(v=>!v))cols.pop();
+  return cols;
+}
+
+function fmt(d){return DAYS[d.getDay()]+" "+d.getDate()+" "+MON[d.getMonth()];}
+function fmtShort(d){return d.getDate()+" "+MON[d.getMonth()];}
+function compact(d){return DAYS[d.getDay()]+" "+d.getDate();}
+
+const $=id=>document.getElementById(id);
+const today=new Date();
+$("start").value=new Date(today.getFullYear(),today.getMonth(),today.getDate())
+  .toISOString().slice(0,10);
+
+let lastKey="";
+function render(){
+  const word=$("word").value;
+  const wkStart=parseInt($("wkstart").value,10);
+  const invert=$("mode").value==="invert";
+  const raw=$("start").value.split("-").map(Number);
+  const cols=columns(word);
+  if(invert&&cols.length){cols.unshift(BLANK.slice());cols.push(BLANK.slice());}
+
+  // day labels down the side, rotated to the chosen week start
+  const dc=$("daycol");dc.innerHTML="";
+  for(let r=0;r<7;r++){
+    const el=document.createElement("div");
+    el.className="daylab";
+    el.textContent=DAYS[(wkStart+r)%7];
+    dc.appendChild(el);
+  }
+
+  const grid=$("grid");grid.innerHTML="";
+  if(!cols.length||raw.length!==3||!raw[0]){
+    grid.innerHTML='<div class="empty" style="grid-row:1/8">Nothing to draw yet.</div>';
+    $("rows").innerHTML='<tr><td class="empty" colspan="3">Nothing to draw yet.</td></tr>';
+    ["s-weeks","s-on","s-first","s-last"].forEach(i=>$(i).textContent="–");
+    return;
+  }
+
+  // snap forward to the first day of a week
+  let start=new Date(raw[0],raw[1]-1,raw[2]);
+  while(start.getDay()!==wkStart)start.setDate(start.getDate()+1);
+
+  const key=word+"|"+wkStart+"|"+invert+"|"+start.getTime();
+  const animate=key!==lastKey;lastKey=key;
+
+  const dateAt=(c,r)=>{
+    const d=new Date(start);d.setDate(d.getDate()+c*7+r);return d;
+  };
+
+  let onCount=0,firstDate=null,lastDate=null;
+  const weeks=[];
+  for(let c=0;c<cols.length;c++){
+    const on=[],off=[];
+    for(let r=0;r<7;r++){
+      const shape=r>=1&&r<=5&&cols[c][r-1];
+      const lit=invert?!shape:shape;
+      const cell=document.createElement("div");
+      cell.className="cell"+(lit?" on":"")+(animate?" anim":"");
+      cell.style.animationDelay=(c*22+r*6)+"ms";
+      const d=dateAt(c,r);
+      cell.title=fmt(d)+(lit?" — be active":" — stay off");
+      grid.appendChild(cell);
+      if(lit){on.push(d);onCount++;if(!firstDate)firstDate=d;lastDate=d;}
+      else if(invert||(r>=1&&r<=5))off.push(d);
+    }
+    weeks.push({index:c+1,weekStart:dateAt(c,0),on,off});
+  }
+
+  $("s-weeks").textContent=cols.length;
+  $("s-on").textContent=onCount;
+  $("s-first").textContent=firstDate?fmtShort(firstDate):"–";
+  $("s-last").textContent=lastDate?fmtShort(lastDate):"–";
+
+  $("note").textContent=invert
+    ? "The word only appears if the surrounding days are solid, so the 'stay off' days are the ones that matter most — one slip fills in a letter."
+    : "The top and bottom rows of every week stay empty — that's the margin above and below the letters.";
+
+  const body=$("rows");body.innerHTML="";
+  weeks.forEach(w=>{
+    const tr=document.createElement("tr");
+    tr.innerHTML=
+      '<td class="wk">wk '+w.index+' · '+fmtShort(w.weekStart)+'</td>'+
+      '<td class="days">'+(w.on.length===7?"every day":(w.on.length?w.on.map(compact).join(", "):"—"))+'</td>'+
+      '<td class="off">'+(w.off.length?w.off.map(compact).join(", "):"—")+'</td>';
+    body.appendChild(tr);
+  });
+}
+
+$("copy").addEventListener("click",()=>{
+  const lines=[...$("rows").querySelectorAll("tr")].map(tr=>{
+    const c=[...tr.children].map(td=>td.textContent);
+    return c[0]+"  ACTIVE: "+c[1]+"  |  OFF: "+c[2];
+  });
+  const text=$("word").value.toUpperCase()+"\n"+lines.join("\n");
+  navigator.clipboard.writeText(text).then(()=>{
+    const b=$("copy");b.textContent="Copied";setTimeout(()=>b.textContent="Copy schedule",1400);
+  });
+});
+
+["word","start","wkstart","mode"].forEach(id=>$(id).addEventListener("input",render));
+render();
+</script>
+</body>
+</html>
