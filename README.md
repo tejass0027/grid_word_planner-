@@ -2,6 +2,8 @@
 
 **Write words into your GitHub contribution graph (or any activity grid).**
 
+**Try it live:** https://tejass0027.github.io/grid_word_planner-/
+
 You know the green squares on a GitHub profile, one per day, seven rows tall? If you're active on the right days and stay off on the others, those squares can spell a word. This tool works out exactly which days those are.
 
 ## What it does
@@ -16,7 +18,7 @@ You know the green squares on a GitHub profile, one per day, seven rows tall? If
 
 ## How to use
 
-1. Open `index.html` in any browser. There's nothing to install.
+1. Open the live link above in any browser. There's nothing to install.
 2. Type a short word
 3. Pick a start date
 4. Choose whether your grid's top row is Sunday or Monday
